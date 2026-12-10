@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Sparkles, Lock, Mail, User, Chrome, ArrowRight } from 'lucide-react';
+import { Sparkles, Lock, Mail, User, Chrome, ArrowRight, Sun, Moon } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../utils/api.js';
+import NotesaLogo from './NotesaLogo.jsx';
 
-export default function AuthScreen({ googleClientId, onAuthSuccess }) {
+export default function AuthScreen({ googleClientId, onAuthSuccess, theme, onToggleTheme }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
@@ -108,14 +109,19 @@ export default function AuthScreen({ googleClientId, onAuthSuccess }) {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <div className="auth-brand">
-          <div className="brand-icon">
-            <Mic size={24} />
-          </div>
-          <div>
-            <h1>NOTESA</h1>
-            <p>Live Voice-to-STEM Notes &amp; Equations</p>
-          </div>
+        <div className="auth-top-bar">
+          <NotesaLogo size={46} subtitle="Live STEM Voice Notes" />
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={onToggleTheme}
+              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} theme`}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          )}
         </div>
 
         <div className="auth-feature-pills">

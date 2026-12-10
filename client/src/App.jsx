@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Mic, FileText, Menu, X } from 'lucide-react';
+import { Mic, FileText, Menu, X, Sun, Moon } from 'lucide-react';
 import AuthScreen from './components/AuthScreen.jsx';
 import NotesSidebar from './components/NotesSidebar.jsx';
 import RecorderPanel from './components/RecorderPanel.jsx';
 import NoteEditor from './components/NoteEditor.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
+import NotesaLogo from './components/NotesaLogo.jsx';
 import { apiRequest, getStoredToken, setStoredToken } from './utils/api.js';
 import { formatLectureNotes } from './utils/noteFormatter.js';
 import { detectLectureSubject } from './utils/subjectDetector.js';
@@ -24,6 +25,7 @@ function createBlankNote() {
     durationSeconds: 0,
     tags: [],
     sketches: [],
+    overlayAnnotation: { strokes: [], dataUrl: '' },
     updatedAt: new Date().toISOString(),
   };
 }
@@ -45,6 +47,7 @@ export default function App() {
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('notesa_theme') || 'dark');
   const [aiConfig, setAiConfig] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('notesa_ai') || '{"provider":"gemini","apiKey":""}');
@@ -52,6 +55,19 @@ export default function App() {
       return { provider: 'gemini', apiKey: '' };
     }
   });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('notesa_theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0b1020');
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }
 
   function showToast(msg) {
     setToast(msg);
@@ -214,6 +230,7 @@ export default function App() {
       durationSeconds: imported.durationSeconds || 0,
       tags: imported.tags || [],
       sketches: imported.sketches || [],
+      overlayAnnotation: imported.overlayAnnotation || { strokes: [], dataUrl: '' },
       updatedAt: new Date().toISOString(),
     };
     setActiveNote(newNote);
@@ -258,7 +275,14 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen googleClientId={googleClientId} onAuthSuccess={handleAuthSuccess} />;
+    return (
+      <AuthScreen
+        googleClientId={googleClientId}
+        onAuthSuccess={handleAuthSuccess}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+      />
+    );
   }
 
   const aiEnabled = Boolean(serverAiConfigured || aiConfig.apiKey?.trim());
@@ -294,6 +318,9 @@ export default function App() {
             >
               {mobileSidebarOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
+            <div className="topnav-brand-mobile">
+              <NotesaLogo size={26} />
+            </div>
             <div className="nav-tabs" role="tablist">
               <button
                 type="button"
@@ -314,7 +341,19 @@ export default function App() {
             </div>
           </div>
 
-          {toast && <div className="toast-pill">{toast}</div>}
+          <div className="top-nav-right">
+            {toast && <div className="toast-pill">{toast}</div>}
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={handleToggleTheme}
+              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+              aria-label="Switch theme"
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+          </div>
         </header>
 
         <div className="stage-content">

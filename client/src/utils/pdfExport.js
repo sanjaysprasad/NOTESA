@@ -1,15 +1,16 @@
 import { renderMarkdownWithMath } from './markdownRenderer.js';
 
 /**
- * Opens a clean print-ready academic document with KaTeX math styles,
- * Apple Pencil handwritten sketches, and an optional lined markup page
- * for writing on iPad PDF annotators (Files Markup / GoodNotes / Notability).
+ * Opens a print-ready academic document with NOTESA branding, KaTeX math styles,
+ * direct-on-note Apple Pencil ink overlay, attached handwritten pages (sketches),
+ * and an optional ruled sheet for Apple Pencil markup on iPad.
  */
 export function downloadNoteAsPDF({
   title,
   subject,
   formattedMarkdown,
   sketches = [],
+  overlayAnnotation = { strokes: [], dataUrl: '' },
   updatedAt,
   includePencilSheet = false,
 }) {
@@ -32,9 +33,13 @@ export function downloadNoteAsPDF({
     ? new Date(updatedAt).toLocaleDateString(undefined, { dateStyle: 'long' })
     : new Date().toLocaleDateString(undefined, { dateStyle: 'long' });
 
+  const overlayImgHtml = overlayAnnotation?.dataUrl
+    ? `<img class="note-overlay-ink" src="${overlayAnnotation.dataUrl}" alt="Handwritten ink annotations" />`
+    : '';
+
   const sketchesHtml = Array.isArray(sketches) && sketches.length > 0
     ? `<section class="sketches-section">
-        <h2>Handwritten Notes &amp; Diagrams</h2>
+        <h2>Handwritten Pages &amp; Diagrams</h2>
         ${sketches
           .map(
             (sk) => `<div class="sketch-card">
@@ -93,12 +98,31 @@ export function downloadNoteAsPDF({
         font-size: 9.5pt;
         color: #475569;
       }
+      .pdf-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #1e1b4b;
+      }
       .pdf-badge {
         background: #eef2ff;
         color: #3730a3;
         padding: 3px 10px;
         border-radius: 999px;
         font-weight: 600;
+      }
+      .note-article-stage {
+        position: relative;
+      }
+      .note-overlay-ink {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        object-fit: fill;
       }
       h1 { font-size: 20pt; margin: 0 0 8px 0; color: #0f172a; }
       h2 { font-size: 13.5pt; margin-top: 20px; margin-bottom: 8px; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
@@ -119,6 +143,9 @@ export function downloadNoteAsPDF({
         margin: 10px 0;
         border-radius: 6px;
         overflow-x: auto;
+      }
+      .sketches-section {
+        page-break-before: always;
       }
       .sketch-card {
         border: 1px solid #cbd5e1;
@@ -155,10 +182,16 @@ export function downloadNoteAsPDF({
   </head>
   <body>
     <div class="pdf-header">
-      <span class="pdf-badge">${safeSubject}</span>
-      <span>NOTESA • ${dateStr}</span>
+      <div class="pdf-brand">
+        <span class="pdf-badge">${safeSubject}</span>
+        <span>NOTESA</span>
+      </div>
+      <span>${dateStr}</span>
     </div>
-    <article>${renderedHtml}</article>
+    <div class="note-article-stage">
+      <article>${renderedHtml}</article>
+      ${overlayImgHtml}
+    </div>
     ${sketchesHtml}
     ${pencilSheetHtml}
     <script>

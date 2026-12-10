@@ -4,6 +4,9 @@ import 'katex/dist/katex.min.css';
 import './index.css';
 import App from './App.jsx';
 
+const savedTheme = localStorage.getItem('notesa_theme') || 'dark';
+document.documentElement.dataset.theme = savedTheme;
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

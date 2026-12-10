@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Plus, Search, Trash2, BookOpen, LogOut, Settings, Clock, Upload } from 'lucide-react';
 import { parseImportedNoteFile } from '../utils/noteExportImport.js';
+import NotesaLogo from './NotesaLogo.jsx';
 
 export default function NotesSidebar({
   user,
@@ -45,6 +46,9 @@ export default function NotesSidebar({
   return (
     <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
       <div className="sidebar-header">
+        <div className="sidebar-brand-row">
+          <NotesaLogo size={32} subtitle="STEM Notes" />
+        </div>
         <div className="user-pill">
           <div className="user-avatar">
             {(user?.displayName || user?.username || user?.email || 'S').charAt(0).toUpperCase()}

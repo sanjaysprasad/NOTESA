@@ -32,6 +32,7 @@ export function downloadEditableNotesaFile(note) {
       durationSeconds: Number(note.durationSeconds) || 0,
       tags: Array.isArray(note.tags) ? note.tags : [],
       sketches: Array.isArray(note.sketches) ? note.sketches : [],
+      overlayAnnotation: note.overlayAnnotation || { strokes: [], dataUrl: '' },
     },
   };
   triggerDownload(
@@ -64,6 +65,7 @@ export async function parseImportedNoteFile(file) {
       durationSeconds: Number(n.durationSeconds) || 0,
       tags: Array.isArray(n.tags) ? n.tags : [],
       sketches: Array.isArray(n.sketches) ? n.sketches : [],
+      overlayAnnotation: n.overlayAnnotation || { strokes: [], dataUrl: '' },
     };
   }
 
@@ -77,5 +79,6 @@ export async function parseImportedNoteFile(file) {
     durationSeconds: 0,
     tags: [],
     sketches: [],
+    overlayAnnotation: { strokes: [], dataUrl: '' },
   };
 }

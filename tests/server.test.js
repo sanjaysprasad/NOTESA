@@ -73,7 +73,7 @@ test('auth: register with username/email, login, Google dev login, and user-scop
     assert.equal(gRes.status, 200);
     assert.equal(gRes.data.user.authProvider, 'google');
 
-    // 6. User A creates a note with Apple Pencil sketches
+    // 6. User A creates a note with Apple Pencil sketches and direct-on-note overlay ink
     const created = await jsonReq(srv.baseUrl, '/api/notes', {
       method: 'POST',
       token: tokenA,
@@ -84,10 +84,16 @@ test('auth: register with username/email, login, Google dev login, and user-scop
         formattedMarkdown: '# Wave Optics\n\nα² + β² = γ²',
         durationSeconds: 90,
         sketches: [{ id: 'sk_1', title: 'Diagram', dataUrl: 'data:image/png;base64,AAA' }],
+        overlayAnnotation: {
+          strokes: [{ tool: 'pen', color: '#dc2626', width: 2, points: [{ x: 0.1, y: 0.2, p: 0.5 }] }],
+          dataUrl: 'data:image/png;base64,BBB',
+        },
       },
     });
     assert.equal(created.status, 201);
     assert.equal(created.data.note.sketches.length, 1);
+    assert.equal(created.data.note.overlayAnnotation.strokes.length, 1);
+    assert.equal(created.data.note.overlayAnnotation.dataUrl, 'data:image/png;base64,BBB');
     const noteId = created.data.note.id;
 
     // 7. User A lists and updates note

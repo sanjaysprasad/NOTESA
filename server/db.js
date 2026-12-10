@@ -36,6 +36,7 @@ export function openDatabase(dbPath = process.env.NOTESA_DB || process.env.LECTU
       duration_seconds INTEGER NOT NULL DEFAULT 0,
       tags TEXT NOT NULL DEFAULT '[]',
       sketches TEXT NOT NULL DEFAULT '[]',
+      overlay_annotation TEXT NOT NULL DEFAULT '{"strokes":[],"dataUrl":""}',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -44,10 +45,13 @@ export function openDatabase(dbPath = process.env.NOTESA_DB || process.env.LECTU
     CREATE INDEX IF NOT EXISTS idx_notes_user_updated ON notes(user_id, updated_at DESC);
   `);
 
-  // Safe migration for existing databases created before sketches column
+  // Safe migrations for existing databases
   const columns = db.prepare(`PRAGMA table_info(notes)`).all();
   if (!columns.some((c) => c.name === 'sketches')) {
     db.exec(`ALTER TABLE notes ADD COLUMN sketches TEXT NOT NULL DEFAULT '[]'`);
+  }
+  if (!columns.some((c) => c.name === 'overlay_annotation')) {
+    db.exec(`ALTER TABLE notes ADD COLUMN overlay_annotation TEXT NOT NULL DEFAULT '{"strokes":[],"dataUrl":""}'`);
   }
 
   return db;
@@ -74,6 +78,7 @@ export function sanitizeNote(row) {
   if (!row) return null;
   let parsedTags = [];
   let parsedSketches = [];
+  let parsedOverlay = { strokes: [], dataUrl: '' };
   try {
     parsedTags = JSON.parse(row.tags || '[]');
   } catch {
@@ -83,6 +88,11 @@ export function sanitizeNote(row) {
     parsedSketches = JSON.parse(row.sketches || '[]');
   } catch {
     parsedSketches = [];
+  }
+  try {
+    parsedOverlay = JSON.parse(row.overlay_annotation || '{"strokes":[],"dataUrl":""}');
+  } catch {
+    parsedOverlay = { strokes: [], dataUrl: '' };
   }
   return {
     id: row.id,
@@ -94,6 +104,10 @@ export function sanitizeNote(row) {
     durationSeconds: row.duration_seconds,
     tags: Array.isArray(parsedTags) ? parsedTags : [],
     sketches: Array.isArray(parsedSketches) ? parsedSketches : [],
+    overlayAnnotation:
+      parsedOverlay && typeof parsedOverlay === 'object'
+        ? { strokes: Array.isArray(parsedOverlay.strokes) ? parsedOverlay.strokes : [], dataUrl: parsedOverlay.dataUrl || '' }
+        : { strokes: [], dataUrl: '' },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -113,12 +127,12 @@ export function createStore(db) {
     listNotes: db.prepare(`SELECT * FROM notes WHERE user_id = ? ORDER BY updated_at DESC`),
     getNote: db.prepare(`SELECT * FROM notes WHERE id = ? AND user_id = ?`),
     insertNote: db.prepare(`
-      INSERT INTO notes (id, user_id, title, subject, raw_transcript, formatted_markdown, duration_seconds, tags, sketches, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO notes (id, user_id, title, subject, raw_transcript, formatted_markdown, duration_seconds, tags, sketches, overlay_annotation, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `),
     updateNote: db.prepare(`
       UPDATE notes
-      SET title = ?, subject = ?, raw_transcript = ?, formatted_markdown = ?, duration_seconds = ?, tags = ?, sketches = ?, updated_at = ?
+      SET title = ?, subject = ?, raw_transcript = ?, formatted_markdown = ?, duration_seconds = ?, tags = ?, sketches = ?, overlay_annotation = ?, updated_at = ?
       WHERE id = ? AND user_id = ?
     `),
     deleteNote: db.prepare(`DELETE FROM notes WHERE id = ? AND user_id = ?`),
@@ -202,9 +216,12 @@ export function createStore(db) {
       return sanitizeNote(stmts.getNote.get(noteId, userId));
     },
 
-    createNote(userId, { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags, sketches }) {
+    createNote(userId, { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags, sketches, overlayAnnotation }) {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
+      const safeOverlay = overlayAnnotation && typeof overlayAnnotation === 'object'
+        ? { strokes: Array.isArray(overlayAnnotation.strokes) ? overlayAnnotation.strokes : [], dataUrl: overlayAnnotation.dataUrl || '' }
+        : { strokes: [], dataUrl: '' };
       stmts.insertNote.run(
         id,
         userId,
@@ -215,16 +232,20 @@ export function createStore(db) {
         Number(durationSeconds) || 0,
         JSON.stringify(Array.isArray(tags) ? tags : []),
         JSON.stringify(Array.isArray(sketches) ? sketches : []),
+        JSON.stringify(safeOverlay),
         now,
         now
       );
       return sanitizeNote(stmts.getNote.get(id, userId));
     },
 
-    updateNote(userId, noteId, { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags, sketches }) {
+    updateNote(userId, noteId, { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags, sketches, overlayAnnotation }) {
       const existing = stmts.getNote.get(noteId, userId);
       if (!existing) return null;
       const now = new Date().toISOString();
+      const safeOverlay = overlayAnnotation && typeof overlayAnnotation === 'object'
+        ? { strokes: Array.isArray(overlayAnnotation.strokes) ? overlayAnnotation.strokes : [], dataUrl: overlayAnnotation.dataUrl || '' }
+        : null;
       stmts.updateNote.run(
         title !== undefined ? String(title).trim() : existing.title,
         subject !== undefined ? String(subject).trim() : existing.subject,
@@ -233,6 +254,7 @@ export function createStore(db) {
         durationSeconds !== undefined ? Number(durationSeconds) || 0 : existing.duration_seconds,
         tags !== undefined ? JSON.stringify(Array.isArray(tags) ? tags : []) : existing.tags,
         sketches !== undefined ? JSON.stringify(Array.isArray(sketches) ? sketches : []) : existing.sketches,
+        safeOverlay !== null ? JSON.stringify(safeOverlay) : existing.overlay_annotation,
         now,
         noteId,
         userId

@@ -9,14 +9,27 @@ import {
   Check,
   Sparkles,
   PenTool,
+  Highlighter,
+  Eraser,
+  Undo2,
   Download,
   Trash2,
+  FilePlus2,
 } from 'lucide-react';
 import { renderMarkdownWithMath } from '../utils/markdownRenderer.js';
 import { downloadNoteAsPDF } from '../utils/pdfExport.js';
 import { downloadEditableNotesaFile, downloadMarkdownFile } from '../utils/noteExportImport.js';
 import { STEM_QUICK_SYMBOLS, parseSpokenSTEM } from '../utils/stemParser.js';
 import PencilCanvas from './PencilCanvas.jsx';
+import NoteOverlayCanvas from './NoteOverlayCanvas.jsx';
+
+const OVERLAY_COLORS = [
+  { name: 'Crimson', value: '#dc2626' },
+  { name: 'Royal Blue', value: '#2563eb' },
+  { name: 'Ink Black', value: '#0f172a' },
+  { name: 'Emerald', value: '#059669' },
+  { name: 'Amber Highlighter', value: '#f59e0b' },
+];
 
 export default function NoteEditor({
   note,
@@ -33,7 +46,16 @@ export default function NoteEditor({
   const [pencilModalOpen, setPencilModalOpen] = useState(false);
   const [editingSketch, setEditingSketch] = useState(null);
   const [includePencilSheet, setIncludePencilSheet] = useState(false);
+
+  // Direct write-on-note overlay state
+  const [annotateMode, setAnnotateMode] = useState(false);
+  const [overlayTool, setOverlayTool] = useState('pen');
+  const [overlayColor, setOverlayColor] = useState('#dc2626');
+  const [overlayWidth, setOverlayWidth] = useState(2.5);
+  const [overlayPencilOnly, setOverlayPencilOnly] = useState(false);
+
   const textareaRef = useRef(null);
+  const articleStageRef = useRef(null);
 
   const renderedHtml = useMemo(
     () => renderMarkdownWithMath(note.formattedMarkdown || ''),
@@ -41,6 +63,9 @@ export default function NoteEditor({
   );
 
   const sketches = Array.isArray(note.sketches) ? note.sketches : [];
+  const overlayStrokes = Array.isArray(note.overlayAnnotation?.strokes)
+    ? note.overlayAnnotation.strokes
+    : [];
 
   function insertSymbolAtCursor(symbol) {
     const el = textareaRef.current;
@@ -81,6 +106,23 @@ export default function NoteEditor({
     });
   }
 
+  function handleOverlayChange(nextStrokes, nextDataUrl) {
+    onChangeNote({
+      ...note,
+      overlayAnnotation: {
+        strokes: nextStrokes,
+        dataUrl: nextStrokes.length === 0 ? '' : nextDataUrl || note.overlayAnnotation?.dataUrl || '',
+      },
+    });
+  }
+
+  function toggleAnnotateMode() {
+    if (!annotateMode && viewMode === 'edit') {
+      setViewMode('preview');
+    }
+    setAnnotateMode((v) => !v);
+  }
+
   return (
     <div className="editor-shell">
       <div className="editor-toolbar">
@@ -106,7 +148,7 @@ export default function NoteEditor({
             <button
               type="button"
               className={viewMode === 'edit' ? 'active' : ''}
-              onClick={() => setViewMode('edit')}
+              onClick={() => { setAnnotateMode(false); setViewMode('edit'); }}
               title="Edit Markdown & Equations"
             >
               <Edit3 size={14} /> Edit
@@ -131,15 +173,25 @@ export default function NoteEditor({
 
           <button
             type="button"
+            className={annotateMode ? 'btn-primary' : 'btn-secondary'}
+            onClick={toggleAnnotateMode}
+            title="Write with Apple Pencil directly on this note/PDF preview"
+          >
+            <PenTool size={15} />
+            <span>{annotateMode ? 'Writing on Note' : 'Write on Note'}</span>
+          </button>
+
+          <button
+            type="button"
             className="btn-secondary"
             onClick={() => {
               setEditingSketch(null);
               setPencilModalOpen(true);
             }}
-            title="Write or draw diagrams using Apple Pencil or stylus"
+            title="Write on a separate ruled/grid page and attach it to the note"
           >
-            <PenTool size={15} />
-            <span>Apple Pencil / Draw</span>
+            <FilePlus2 size={15} />
+            <span>+ Sketch Page</span>
           </button>
 
           {aiEnabled && (
@@ -204,7 +256,77 @@ export default function NoteEditor({
         </div>
       </div>
 
-      {viewMode !== 'preview' && (
+      {annotateMode && viewMode !== 'edit' && (
+        <div className="pencil-overlay-bar">
+          <span className="symbol-toolbar-label">Direct Note Ink:</span>
+          <div className="segmented-control">
+            <button type="button" className={overlayTool === 'pen' ? 'active' : ''} onClick={() => setOverlayTool('pen')}>
+              <PenTool size={13} /> Pen
+            </button>
+            <button type="button" className={overlayTool === 'highlighter' ? 'active' : ''} onClick={() => setOverlayTool('highlighter')}>
+              <Highlighter size={13} /> Highlight
+            </button>
+            <button type="button" className={overlayTool === 'eraser' ? 'active' : ''} onClick={() => setOverlayTool('eraser')}>
+              <Eraser size={13} /> Eraser
+            </button>
+          </div>
+          <div className="color-dots">
+            {OVERLAY_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                className={`color-dot ${overlayColor === c.value ? 'active' : ''}`}
+                style={{ background: c.value }}
+                title={c.name}
+                onClick={() => {
+                  setOverlayColor(c.value);
+                  if (overlayTool === 'eraser') setOverlayTool('pen');
+                }}
+              />
+            ))}
+          </div>
+          <label className="pencil-control">
+            <span>Size</span>
+            <input
+              type="range"
+              min="1"
+              max="8"
+              step="0.5"
+              value={overlayWidth}
+              onChange={(e) => setOverlayWidth(Number(e.target.value))}
+            />
+          </label>
+          <label className="pencil-toggle" title="Ignore finger touch on iPad so only Apple Pencil draws">
+            <input
+              type="checkbox"
+              checked={overlayPencilOnly}
+              onChange={(e) => setOverlayPencilOnly(e.target.checked)}
+            />
+            <span>Apple Pencil Only</span>
+          </label>
+          <button
+            type="button"
+            className="btn-chip"
+            disabled={overlayStrokes.length === 0}
+            onClick={() => handleOverlayChange(overlayStrokes.slice(0, -1), '')}
+          >
+            <Undo2 size={13} /> Undo
+          </button>
+          <button
+            type="button"
+            className="btn-chip"
+            disabled={overlayStrokes.length === 0}
+            onClick={() => handleOverlayChange([], '')}
+          >
+            <Trash2 size={13} /> Clear Ink
+          </button>
+          <button type="button" className="btn-chip primary" onClick={() => setAnnotateMode(false)}>
+            <Check size={13} /> Done Writing
+          </button>
+        </div>
+      )}
+
+      {viewMode !== 'preview' && !annotateMode && (
         <div className="symbol-toolbar">
           <span className="symbol-toolbar-label">Quick STEM Symbols:</span>
           <div className="symbol-buttons">
@@ -243,12 +365,24 @@ export default function NoteEditor({
         )}
 
         {viewMode !== 'edit' && (
-          <div className="markdown-preview">
-            <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+          <div className={`markdown-preview ${annotateMode ? 'annotating-active' : ''}`}>
+            <div ref={articleStageRef} className="note-doc-stage">
+              <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+              <NoteOverlayCanvas
+                containerRef={articleStageRef}
+                active={annotateMode}
+                tool={overlayTool}
+                color={overlayColor}
+                strokeWidth={overlayWidth}
+                pencilOnly={overlayPencilOnly}
+                strokes={overlayStrokes}
+                onChangeStrokes={handleOverlayChange}
+              />
+            </div>
 
             {sketches.length > 0 && (
               <div className="preview-sketches">
-                <h2>Handwritten Notes &amp; Diagrams</h2>
+                <h2>Handwritten Pages &amp; Diagrams</h2>
                 <div className="sketch-grid">
                   {sketches.map((sk) => (
                     <div key={sk.id} className="preview-sketch-card">
