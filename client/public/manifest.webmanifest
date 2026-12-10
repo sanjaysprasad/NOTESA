@@ -1,0 +1,10 @@
+{
+  "name": "NOTESA — Live STEM Voice Notes",
+  "short_name": "NOTESA",
+  "description": "Live lecture transcription with automatic Greek symbols, mathematical equations, chemical reactions, editing, and PDF export.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "any"
+}

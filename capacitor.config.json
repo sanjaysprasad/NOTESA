@@ -1,0 +1,13 @@
+{
+  "appId": "com.notesa.app",
+  "appName": "NOTESA",
+  "webDir": "client/dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false
+  },
+  "server": {
+    "cleartext": true
+  }
+}
