@@ -1,10 +1,18 @@
 import { renderMarkdownWithMath } from './markdownRenderer.js';
 
 /**
- * Opens a clean print-ready academic document with KaTeX math styles so Mac/iPad/iPhone
- * Save-as-PDF produces crisp vector typography and equations.
+ * Opens a clean print-ready academic document with KaTeX math styles,
+ * Apple Pencil handwritten sketches, and an optional lined markup page
+ * for writing on iPad PDF annotators (Files Markup / GoodNotes / Notability).
  */
-export function downloadNoteAsPDF({ title, subject, formattedMarkdown, updatedAt }) {
+export function downloadNoteAsPDF({
+  title,
+  subject,
+  formattedMarkdown,
+  sketches = [],
+  updatedAt,
+  includePencilSheet = false,
+}) {
   const renderedHtml = renderMarkdownWithMath(formattedMarkdown || '');
   const katexStyles = Array.from(document.styleSheets)
     .map((sheet) => {
@@ -24,9 +32,31 @@ export function downloadNoteAsPDF({ title, subject, formattedMarkdown, updatedAt
     ? new Date(updatedAt).toLocaleDateString(undefined, { dateStyle: 'long' })
     : new Date().toLocaleDateString(undefined, { dateStyle: 'long' });
 
+  const sketchesHtml = Array.isArray(sketches) && sketches.length > 0
+    ? `<section class="sketches-section">
+        <h2>Handwritten Notes &amp; Diagrams</h2>
+        ${sketches
+          .map(
+            (sk) => `<div class="sketch-card">
+              <p class="sketch-label">${String(sk.title || 'Handwritten Page').replace(/[<>]/g, '')}</p>
+              <img src="${sk.dataUrl}" alt="${String(sk.title || 'Handwritten Sketch').replace(/"/g, '')}" />
+            </div>`
+          )
+          .join('')}
+      </section>`
+    : '';
+
+  const pencilSheetHtml = includePencilSheet
+    ? `<section class="pencil-worksheet">
+        <h2>Handwritten Margin / Apple Pencil Notes</h2>
+        <div class="ruled-lines">
+          ${Array.from({ length: 18 }).map(() => '<div class="ruled-line"></div>').join('')}
+        </div>
+      </section>`
+    : '';
+
   const printWin = window.open('', '_blank', 'width=900,height=1050');
   if (!printWin) {
-    // Fallback to current window print if popup blocked
     window.print();
     return;
   }
@@ -90,6 +120,34 @@ export function downloadNoteAsPDF({ title, subject, formattedMarkdown, updatedAt
         border-radius: 6px;
         overflow-x: auto;
       }
+      .sketch-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 10px;
+        margin: 12px 0;
+        page-break-inside: avoid;
+      }
+      .sketch-label {
+        margin: 0 0 6px;
+        font-size: 9.5pt;
+        font-weight: 600;
+        color: #475569;
+      }
+      .sketch-card img {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .pencil-worksheet {
+        page-break-before: always;
+      }
+      .ruled-lines {
+        margin-top: 12px;
+      }
+      .ruled-line {
+        height: 28pt;
+        border-bottom: 1px solid #cbd5e1;
+      }
       @media print {
         body { padding: 0; }
       }
@@ -101,6 +159,8 @@ export function downloadNoteAsPDF({ title, subject, formattedMarkdown, updatedAt
       <span>NOTESA • ${dateStr}</span>
     </div>
     <article>${renderedHtml}</article>
+    ${sketchesHtml}
+    ${pencilSheetHtml}
     <script>
       window.addEventListener('load', () => {
         setTimeout(() => { window.focus(); window.print(); }, 250);

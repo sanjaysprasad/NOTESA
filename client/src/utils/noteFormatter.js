@@ -1,17 +1,28 @@
 import { parseSpokenSTEM, isEquationLike, toLatexEquation } from './stemParser.js';
+import { detectLectureSubject } from './subjectDetector.js';
 
 /**
  * Formats a raw or partially parsed lecture transcript into structured, readable Markdown notes
- * with extracted Key Concepts, Equations & Formulas (LaTeX + Unicode), and organized Lecture Notes.
+ * with automatic subject detection, extracted Key Concepts, Equations & Matrices (LaTeX + Unicode),
+ * and organized Lecture Notes.
  */
 export function formatLectureNotes({
   rawTranscript = '',
   title = 'Lecture Notes',
-  subject = 'General',
+  subject = 'Auto',
   durationSeconds = 0,
   recordedAt = new Date().toISOString(),
 }) {
   const cleaned = parseSpokenSTEM(rawTranscript);
+  const detected =
+    !subject || subject === 'Auto' || subject === 'General'
+      ? detectLectureSubject(`${title}\n${rawTranscript}\n${cleaned}`)
+      : { subject };
+  const resolvedSubject =
+    subject && subject !== 'Auto'
+      ? subject
+      : detected.subject || 'General';
+
   const dateLabel = new Date(recordedAt).toLocaleString(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -24,13 +35,13 @@ export function formatLectureNotes({
     return [
       `# ${title || 'Lecture Notes'}`,
       '',
-      `**Subject:** ${subject || 'General'} | **Date:** ${dateLabel} | **Duration:** ${durationLabel}`,
+      `**Subject:** ${resolvedSubject} | **Date:** ${dateLabel} | **Duration:** ${durationLabel}`,
       '',
       '## Key Concepts',
       '- Start recording or type notes here.',
       '',
       '## Equations & Formulas',
-      '- Spoken math and chemical equations will appear here automatically.',
+      '- Spoken math, matrices, and chemical equations will appear here automatically.',
       '',
       '## Detailed Lecture Notes',
       '- Ready to capture your lecture.',
@@ -38,7 +49,6 @@ export function formatLectureNotes({
     ].join('\n');
   }
 
-  // Split transcript into sentences/clauses by punctuation or newlines
   const rawSegments = cleaned
     .split(/(?<=[.?!])\s+|\n+/)
     .map((s) => s.trim())
@@ -53,14 +63,16 @@ export function formatLectureNotes({
   for (const seg of rawSegments) {
     const normalized = seg.charAt(0).toUpperCase() + seg.slice(1);
     if (isEquationLike(seg)) {
-      // Extract the equation portion and strip leading conversational filler words
       const stripped = seg
-        .replace(/^(?:also|and|so|then|next|first|second|here|thus|therefore|consider|we\s+have|note\s+that)\s+/i, '')
+        .replace(/^(?:also|and|so|then|next|first|second|here|thus|therefore|consider|we\s+have|note\s+that|let)\s+/i, '')
         .trim();
+      const matrixMatch = stripped.match(/(?:[A-Z]\s*=\s*)?(?:det)?\[(?:\[[^\]]+\](?:\s*;\s*\[[^\]]+\])+)\]/);
       const eqMatch = stripped.match(
-        /(?:[A-Za-z0-9α-ωΑ-Ω₀-₉⁰-⁹⁺⁻²³()√∛∫∬∑∏\s/*+\-.,]+(?:[=≠≤≥≈∝→⇌⇒])[A-Za-z0-9α-ωΑ-Ω₀-₉⁰-⁹⁺⁻²³()√∛∫∬∑∏\s/*+\-.,]+)/
+        /(?:[A-Za-z0-9α-ωΑ-Ω₀-₉⁰-⁹⁺⁻²³()√∛∫∬∑∏\s/*+\-.,|!]+(?:[=≠≤≥≈∝→⇌⇒])[A-Za-z0-9α-ωΑ-Ω₀-₉⁰-⁹⁺⁻²³()√∛∫∬∑∏\s/*+\-.,|!]+)/
       );
-      const eqText = (eqMatch ? eqMatch[0] : stripped).trim().replace(/[.,;]+$/, '');
+      const eqText = (matrixMatch ? matrixMatch[0] : eqMatch ? eqMatch[0] : stripped)
+        .trim()
+        .replace(/[.,;]+$/, '');
       equations.push({
         unicode: eqText,
         latex: toLatexEquation(eqText),
@@ -78,7 +90,7 @@ export function formatLectureNotes({
   const lines = [
     `# ${title || 'Lecture Notes'}`,
     '',
-    `**Subject:** ${subject || 'General'} | **Date:** ${dateLabel} | **Duration:** ${durationLabel}`,
+    `**Subject:** ${resolvedSubject} | **Date:** ${dateLabel} | **Duration:** ${durationLabel}`,
     '',
   ];
 
@@ -92,7 +104,7 @@ export function formatLectureNotes({
   }
   lines.push('');
 
-  lines.push('## Equations & Reactions');
+  lines.push('## Equations, Matrices & Reactions');
   if (equations.length > 0) {
     const seen = new Set();
     for (const eq of equations) {
@@ -104,7 +116,7 @@ export function formatLectureNotes({
       lines.push('');
     }
   } else {
-    lines.push('- *No equations detected yet. Speak equations like "alpha squared plus beta squared equals gamma squared" or "two H two plus O two yields two H two O".*');
+    lines.push('- *No equations detected yet. Speak equations, trig/log functions, matrices, or chemical reactions.*');
     lines.push('');
   }
 

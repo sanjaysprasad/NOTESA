@@ -7,21 +7,23 @@ import NoteEditor from './components/NoteEditor.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import { apiRequest, getStoredToken, setStoredToken } from './utils/api.js';
 import { formatLectureNotes } from './utils/noteFormatter.js';
+import { detectLectureSubject } from './utils/subjectDetector.js';
 
 function createBlankNote() {
   return {
     id: null,
     title: 'Untitled Lecture',
-    subject: 'Physics',
+    subject: 'Auto',
     rawTranscript: '',
     formattedMarkdown: formatLectureNotes({
       rawTranscript: '',
       title: 'Untitled Lecture',
-      subject: 'Physics',
+      subject: 'Auto',
       durationSeconds: 0,
     }),
     durationSeconds: 0,
     tags: [],
+    sketches: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -175,14 +177,19 @@ export default function App() {
   }
 
   async function handleGenerateFormattedNote(rawText, durationSeconds) {
+    const detected =
+      activeNote.subject === 'Auto' || !activeNote.subject
+        ? detectLectureSubject(`${activeNote.title}\n${rawText}`).subject
+        : activeNote.subject;
     const formatted = formatLectureNotes({
       rawTranscript: rawText,
       title: activeNote.title,
-      subject: activeNote.subject,
+      subject: detected,
       durationSeconds,
     });
     const updated = {
       ...activeNote,
+      subject: detected,
       rawTranscript: rawText,
       durationSeconds,
       formattedMarkdown: formatted,
@@ -191,6 +198,28 @@ export default function App() {
     setDirty(true);
     setActiveTab('editor');
     await saveCurrentNote(updated);
+  }
+
+  async function handleImportNote(imported) {
+    const resolvedSubject =
+      !imported.subject || imported.subject === 'Auto'
+        ? detectLectureSubject(`${imported.title}\n${imported.formattedMarkdown}`).subject
+        : imported.subject;
+    const newNote = {
+      id: null,
+      title: imported.title || 'Imported Note',
+      subject: resolvedSubject,
+      rawTranscript: imported.rawTranscript || '',
+      formattedMarkdown: imported.formattedMarkdown || '',
+      durationSeconds: imported.durationSeconds || 0,
+      tags: imported.tags || [],
+      sketches: imported.sketches || [],
+      updatedAt: new Date().toISOString(),
+    };
+    setActiveNote(newNote);
+    setActiveTab('editor');
+    await saveCurrentNote(newNote);
+    showToast('Imported editable note!');
   }
 
   async function handleAiPolish() {
@@ -242,6 +271,7 @@ export default function App() {
         activeNoteId={activeNote.id}
         onSelectNote={handleSelectNote}
         onNewNote={handleNewNote}
+        onImportNote={handleImportNote}
         onDeleteNote={handleDeleteNote}
         onOpenSettings={() => setSettingsOpen(true)}
         onLogout={handleLogout}

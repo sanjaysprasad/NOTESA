@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, BookOpen, LogOut, Settings, Clock } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Plus, Search, Trash2, BookOpen, LogOut, Settings, Clock, Upload } from 'lucide-react';
+import { parseImportedNoteFile } from '../utils/noteExportImport.js';
 
 export default function NotesSidebar({
   user,
@@ -7,6 +8,7 @@ export default function NotesSidebar({
   activeNoteId,
   onSelectNote,
   onNewNote,
+  onImportNote,
   onDeleteNote,
   onOpenSettings,
   onLogout,
@@ -14,6 +16,20 @@ export default function NotesSidebar({
   onCloseMobile,
 }) {
   const [query, setQuery] = useState('');
+  const fileInputRef = useRef(null);
+
+  async function handleFileSelected(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const imported = await parseImportedNoteFile(file);
+      onImportNote(imported);
+      onCloseMobile();
+    } catch (err) {
+      alert(err.message || 'Could not import note file');
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -38,10 +54,28 @@ export default function NotesSidebar({
             <span>{user?.email || `@${user?.username}`}</span>
           </div>
         </div>
-        <button type="button" className="btn-new-note" onClick={() => { onNewNote(); onCloseMobile(); }}>
-          <Plus size={16} />
-          <span>New Lecture</span>
-        </button>
+        <div className="sidebar-action-row">
+          <button type="button" className="btn-new-note" onClick={() => { onNewNote(); onCloseMobile(); }}>
+            <Plus size={16} />
+            <span>New Lecture</span>
+          </button>
+          <button
+            type="button"
+            className="btn-import-note"
+            onClick={() => fileInputRef.current?.click()}
+            title="Import previously downloaded .notesa.json or .md note to edit"
+          >
+            <Upload size={15} />
+            <span>Import</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.md,.txt"
+            style={{ display: 'none' }}
+            onChange={handleFileSelected}
+          />
+        </div>
       </div>
 
       <div className="sidebar-search">

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: notesa
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm --prefix client install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NOTESA_SECRET
+        generateValue: true

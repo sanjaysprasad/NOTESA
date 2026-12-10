@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSpokenSTEM, isEquationLike, toLatexEquation } from '../client/src/utils/stemParser.js';
+import {
+  cleanClassroomChatter,
+  parseSpokenSTEM,
+  isEquationLike,
+  toLatexEquation,
+} from '../client/src/utils/stemParser.js';
 import { formatLectureNotes } from '../client/src/utils/noteFormatter.js';
+import { detectLectureSubject } from '../client/src/utils/subjectDetector.js';
+
+test('removes spoken uhms and non-note classroom chatter', () => {
+  const raw =
+    'Can everyone hear me? Uhm, okay so, you know, alpha squared plus um beta squared equals gamma squared. Any questions?';
+  const cleaned = cleanClassroomChatter(raw);
+  assert.doesNotMatch(cleaned, /\buhm\b|\bum\b|you know|can everyone hear me|any questions/i);
+  assert.match(cleaned, /alpha squared plus beta squared equals gamma squared/);
+});
 
 test('converts lowercase and capital Greek words to Unicode symbols', () => {
   const input = 'Let alpha plus beta equal gamma and capital delta theta over capital omega';
@@ -14,21 +28,40 @@ test('converts lowercase and capital Greek words to Unicode symbols', () => {
   assert.match(out, /Ω/);
 });
 
-test('converts spoken mathematical equations and calculus operators', () => {
-  const eq1 = parseSpokenSTEM('alpha squared plus beta squared equals gamma squared');
-  assert.equal(eq1, 'α² + β² = γ²');
-  assert.equal(isEquationLike(eq1), true);
+test('converts basic math functions, algebra coefficients, and calculus operators', () => {
+  assert.equal(
+    parseSpokenSTEM('alpha squared plus beta squared equals gamma squared'),
+    'α² + β² = γ²'
+  );
+  assert.equal(parseSpokenSTEM('two x plus three y equals five'), '2x + 3y = 5');
+  assert.equal(
+    parseSpokenSTEM('sine squared theta plus cosine squared theta equals one'),
+    'sin²(θ) + cos²(θ) = 1'
+  );
+  assert.equal(parseSpokenSTEM('natural log of x plus log base 10 of y'), 'ln(x) + log₁₀(y)');
+  assert.equal(parseSpokenSTEM('dy by dx equals f prime of x'), "dy/dx = f'(x)");
+  assert.equal(parseSpokenSTEM('x sub i plus v naught times t'), 'xᵢ + v₀ × t');
 
-  const eq2 = parseSpokenSTEM('x sub i plus v naught times t');
-  assert.equal(eq2, 'xᵢ + v₀ × t');
+  const rootEq = parseSpokenSTEM('y equals square root of x plus 10 to the minus 6');
+  assert.match(rootEq, /y = √\(x\)/);
+  assert.match(rootEq, /10⁻⁶/);
+});
 
-  const eq3 = parseSpokenSTEM('y equals square root of x plus 10 to the minus 6');
-  assert.match(eq3, /y = √\(x\)/);
-  assert.match(eq3, /10⁻⁶/);
+test('parses spoken matrices and determinants into proper matrix notation and LaTeX', () => {
+  const mat1 = parseSpokenSTEM('matrix A equals 1 2 next row 3 4');
+  assert.equal(mat1, 'A = [[1, 2]; [3, 4]]');
+  assert.equal(isEquationLike(mat1), true);
+  assert.equal(toLatexEquation(mat1), 'A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}');
 
-  const latex = toLatexEquation('α² + β² = γ²');
-  assert.match(latex, /\\alpha\s*\^\{2\}/);
-  assert.match(latex, /\\gamma\s*\^\{2\}/);
+  const mat2 = parseSpokenSTEM('2 by 2 matrix 5 6 7 8');
+  assert.equal(mat2, '[[5, 6]; [7, 8]]');
+
+  const idMat = parseSpokenSTEM('3 by 3 identity matrix');
+  assert.equal(idMat, 'I₃ = [[1, 0, 0]; [0, 1, 0]; [0, 0, 1]]');
+
+  const det = parseSpokenSTEM('determinant of 1 2 next row 3 4');
+  assert.equal(det, 'det[[1, 2]; [3, 4]]');
+  assert.equal(toLatexEquation(det), '\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}');
 });
 
 test('converts spoken chemical formulas, reactions, and ions', () => {
@@ -45,19 +78,28 @@ test('converts spoken chemical formulas, reactions, and ions', () => {
   assert.match(acid, /SO₄²⁻/);
 });
 
-test('formats raw lecture transcript into structured Markdown with equations', () => {
+test('automatically detects lecture subject and formats structured notes', () => {
+  assert.equal(
+    detectLectureSubject('Today we find the eigenvalue of a 2 by 2 matrix using determinant and calculus').subject,
+    'Mathematics'
+  );
+  assert.equal(
+    detectLectureSubject('Quantum mechanics photon wavelength frequency and momentum').subject,
+    'Physics'
+  );
+  assert.equal(
+    detectLectureSubject('Molarity acid base titration and exothermic reaction equilibrium').subject,
+    'Chemistry'
+  );
+
   const md = formatLectureNotes({
-    title: 'Thermodynamics Lecture 1',
-    subject: 'Chemistry',
+    title: 'Linear Algebra 1',
+    subject: 'Auto',
     durationSeconds: 125,
     rawTranscript:
-      'Enthalpy is defined as internal energy plus pressure times volume. Two H two plus O two yields two H two O. Also alpha squared plus beta squared equals gamma squared.',
+      'Uhm, matrix A equals 1 2 next row 3 4. Also determinant is defined as a scalar value for a square matrix.',
   });
 
-  assert.match(md, /# Thermodynamics Lecture 1/);
-  assert.match(md, /## Key Concepts & Definitions/);
-  assert.match(md, /## Equations & Reactions/);
-  assert.match(md, /2H₂ \+ O₂ → 2H₂O/);
-  assert.match(md, /\$\$\\alpha\s*\^\{2\} \+ \\beta\s*\^\{2\} = \\gamma\s*\^\{2\}\$\$/);
-  assert.match(md, /## Detailed Lecture Notes/);
+  assert.match(md, /\*\*Subject:\*\* Mathematics/);
+  assert.match(md, /\\begin\{bmatrix\} 1 & 2 \\\\ 3 & 4 \\end\{bmatrix\}/);
 });

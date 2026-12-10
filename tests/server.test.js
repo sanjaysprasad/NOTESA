@@ -73,7 +73,7 @@ test('auth: register with username/email, login, Google dev login, and user-scop
     assert.equal(gRes.status, 200);
     assert.equal(gRes.data.user.authProvider, 'google');
 
-    // 6. User A creates a note
+    // 6. User A creates a note with Apple Pencil sketches
     const created = await jsonReq(srv.baseUrl, '/api/notes', {
       method: 'POST',
       token: tokenA,
@@ -83,9 +83,11 @@ test('auth: register with username/email, login, Google dev login, and user-scop
         rawTranscript: 'alpha squared plus beta squared equals gamma squared',
         formattedMarkdown: '# Wave Optics\n\nα² + β² = γ²',
         durationSeconds: 90,
+        sketches: [{ id: 'sk_1', title: 'Diagram', dataUrl: 'data:image/png;base64,AAA' }],
       },
     });
     assert.equal(created.status, 201);
+    assert.equal(created.data.note.sketches.length, 1);
     const noteId = created.data.note.id;
 
     // 7. User A lists and updates note

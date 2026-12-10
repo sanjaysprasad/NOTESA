@@ -141,7 +141,7 @@ export function createApp({ dbPath } = {}) {
   });
 
   app.post('/api/notes', requireAuth, (req, res) => {
-    const { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags } = req.body || {};
+    const { title, subject, rawTranscript, formattedMarkdown, durationSeconds, tags, sketches } = req.body || {};
     const note = store.createNote(req.user.id, {
       title,
       subject,
@@ -149,6 +149,7 @@ export function createApp({ dbPath } = {}) {
       formattedMarkdown,
       durationSeconds,
       tags,
+      sketches,
     });
     res.status(201).json({ note });
   });

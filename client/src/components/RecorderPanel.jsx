@@ -14,6 +14,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { parseSpokenSTEM } from '../utils/stemParser.js';
+import { detectLectureSubject } from '../utils/subjectDetector.js';
 import {
   requestWakeLock,
   startSilentAudioKeepAlive,
@@ -23,12 +24,11 @@ import {
 } from '../utils/audioBackup.js';
 
 const SAMPLE_LECTURE_SEGMENTS = [
-  'Today we examine wave interference and chemical equilibrium.',
-  'First, the phase difference delta equals two pi over lambda times x.',
-  'In a right triangle, alpha squared plus beta squared equals gamma squared.',
-  'For the energy quantization, E sub n equals n squared times pi squared times h bar squared over two m L squared.',
+  'Uhm, okay so today we examine trigonometry, matrices, and chemical reactions.',
+  'First, sine squared theta plus cosine squared theta equals one, and natural log of x equals y.',
+  'You know, for the 2 by 2 transformation, matrix A equals 1 2 next row 3 4.',
+  'Also alpha squared plus beta squared equals gamma squared.',
   'Next, consider the combustion of hydrogen: two H two plus O two yields two H two O.',
-  'And the reversible reaction: N two plus three H two in equilibrium with two N H three.',
 ];
 
 export default function RecorderPanel({
@@ -369,6 +369,7 @@ export default function RecorderPanel({
 
   const parsedLiveText = parseSpokenSTEM(rawTranscript);
   const parsedInterim = parseSpokenSTEM(interimText);
+  const autoDetected = detectLectureSubject(`${title}\n${rawTranscript}\n${parsedLiveText}`);
 
   const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
   const secs = String(elapsedSeconds % 60).padStart(2, '0');
@@ -399,6 +400,7 @@ export default function RecorderPanel({
         <label className="field">
           <span>Subject</span>
           <select value={subject} onChange={(e) => onSubjectChange(e.target.value)}>
+            <option value="Auto">Auto-Detect ({autoDetected.subject})</option>
             <option value="Physics">Physics</option>
             <option value="Chemistry">Chemistry</option>
             <option value="Mathematics">Mathematics</option>
@@ -426,6 +428,11 @@ export default function RecorderPanel({
               {status === 'recording' ? 'Recording Live' : status === 'paused' ? 'Paused' : 'Ready'}
             </span>
             <span className="timer-badge">{mins}:{secs}</span>
+            {subject === 'Auto' && autoDetected.subject !== 'General' && (
+              <span className="guard-badge" title="Automatically detected from spoken lecture">
+                <Sparkles size={13} /> Detected: {autoDetected.subject}
+              </span>
+            )}
             {wakeLockActive && (
               <span className="guard-badge" title="Screen Wake Lock active">
                 <Shield size={13} /> Wake Lock On

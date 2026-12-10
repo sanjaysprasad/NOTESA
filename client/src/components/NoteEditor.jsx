@@ -8,10 +8,15 @@ import {
   Wand2,
   Check,
   Sparkles,
+  PenTool,
+  Download,
+  Trash2,
 } from 'lucide-react';
 import { renderMarkdownWithMath } from '../utils/markdownRenderer.js';
 import { downloadNoteAsPDF } from '../utils/pdfExport.js';
+import { downloadEditableNotesaFile, downloadMarkdownFile } from '../utils/noteExportImport.js';
 import { STEM_QUICK_SYMBOLS, parseSpokenSTEM } from '../utils/stemParser.js';
+import PencilCanvas from './PencilCanvas.jsx';
 
 export default function NoteEditor({
   note,
@@ -25,12 +30,17 @@ export default function NoteEditor({
   isPolishing,
 }) {
   const [viewMode, setViewMode] = useState('split'); // 'preview' | 'edit' | 'split'
+  const [pencilModalOpen, setPencilModalOpen] = useState(false);
+  const [editingSketch, setEditingSketch] = useState(null);
+  const [includePencilSheet, setIncludePencilSheet] = useState(false);
   const textareaRef = useRef(null);
 
   const renderedHtml = useMemo(
     () => renderMarkdownWithMath(note.formattedMarkdown || ''),
     [note.formattedMarkdown]
   );
+
+  const sketches = Array.isArray(note.sketches) ? note.sketches : [];
 
   function insertSymbolAtCursor(symbol) {
     const el = textareaRef.current;
@@ -52,6 +62,23 @@ export default function NoteEditor({
   function handleSmartConvertInEditor() {
     const converted = parseSpokenSTEM(note.formattedMarkdown || '');
     onChangeNote({ ...note, formattedMarkdown: converted });
+  }
+
+  function handleSaveSketch(sketch) {
+    const exists = sketches.some((s) => s.id === sketch.id);
+    const updatedSketches = exists
+      ? sketches.map((s) => (s.id === sketch.id ? sketch : s))
+      : [...sketches, sketch];
+    onChangeNote({ ...note, sketches: updatedSketches });
+    setPencilModalOpen(false);
+    setEditingSketch(null);
+  }
+
+  function handleDeleteSketch(sketchId) {
+    onChangeNote({
+      ...note,
+      sketches: sketches.filter((s) => s.id !== sketchId),
+    });
   }
 
   return (
@@ -102,6 +129,19 @@ export default function NoteEditor({
             </button>
           </div>
 
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              setEditingSketch(null);
+              setPencilModalOpen(true);
+            }}
+            title="Write or draw diagrams using Apple Pencil or stylus"
+          >
+            <PenTool size={15} />
+            <span>Apple Pencil / Draw</span>
+          </button>
+
           {aiEnabled && (
             <button
               type="button"
@@ -126,8 +166,37 @@ export default function NoteEditor({
 
           <button
             type="button"
+            className="btn-secondary"
+            onClick={() => downloadEditableNotesaFile(note)}
+            title="Download editable .notesa.json file to re-open and edit later"
+          >
+            <Download size={15} />
+            <span>.notesa</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => downloadMarkdownFile(note)}
+            title="Download Markdown (.md)"
+          >
+            <Download size={15} />
+            <span>.md</span>
+          </button>
+
+          <label className="pencil-pdf-check" title="Append a blank ruled sheet to the PDF for Apple Pencil annotation">
+            <input
+              type="checkbox"
+              checked={includePencilSheet}
+              onChange={(e) => setIncludePencilSheet(e.target.checked)}
+            />
+            <span>+ Ruled PDF Sheet</span>
+          </label>
+
+          <button
+            type="button"
             className="btn-pdf"
-            onClick={() => downloadNoteAsPDF(note)}
+            onClick={() => downloadNoteAsPDF({ ...note, includePencilSheet })}
           >
             <FileDown size={15} />
             <span>Download PDF</span>
@@ -169,17 +238,63 @@ export default function NoteEditor({
             className="markdown-editor"
             value={note.formattedMarkdown || ''}
             onChange={(e) => onChangeNote({ ...note, formattedMarkdown: e.target.value })}
-            placeholder="Edit your formatted notes, $inline math$, $$display equations$$, or chemical reactions..."
+            placeholder="Edit your formatted notes, $inline math$, $$display equations$$, matrices, or chemical reactions..."
           />
         )}
 
         {viewMode !== 'edit' && (
-          <div
-            className="markdown-preview"
-            dangerouslySetInnerHTML={{ __html: renderedHtml }}
-          />
+          <div className="markdown-preview">
+            <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+
+            {sketches.length > 0 && (
+              <div className="preview-sketches">
+                <h2>Handwritten Notes &amp; Diagrams</h2>
+                <div className="sketch-grid">
+                  {sketches.map((sk) => (
+                    <div key={sk.id} className="preview-sketch-card">
+                      <div className="preview-sketch-header">
+                        <strong>{sk.title || 'Handwritten Page'}</strong>
+                        <div className="preview-sketch-actions">
+                          <button
+                            type="button"
+                            className="btn-chip"
+                            onClick={() => {
+                              setEditingSketch(sk);
+                              setPencilModalOpen(true);
+                            }}
+                          >
+                            <PenTool size={13} /> Edit with Pencil
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-chip"
+                            onClick={() => handleDeleteSketch(sk.id)}
+                            title="Delete sketch"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                      <img src={sk.dataUrl} alt={sk.title || 'Handwritten Sketch'} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
+
+      {pencilModalOpen && (
+        <PencilCanvas
+          initialSketch={editingSketch}
+          onSaveSketch={handleSaveSketch}
+          onCancel={() => {
+            setPencilModalOpen(false);
+            setEditingSketch(null);
+          }}
+        />
+      )}
     </div>
   );
 }

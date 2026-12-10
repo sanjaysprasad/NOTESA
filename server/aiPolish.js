@@ -12,11 +12,12 @@ export async function polishTranscriptWithAI({ transcript, subject, title, provi
     'You are an expert STEM academic lecture note formatter.',
     'Convert the raw spoken teacher transcript into clean, well-structured Markdown notes.',
     'Rules:',
-    '1. Convert every spoken Greek letter (alpha, beta, gamma, delta, theta, lambda, mu, pi, sigma, omega, etc.) into proper Unicode Greek symbols (α, β, γ, Δ, θ, λ, μ, π, σ, Ω) or LaTeX inside math blocks.',
-    '2. Format all spoken mathematical equations using KaTeX-compatible LaTeX ($...$ for inline, $$...$$ for display equations).',
-    '3. Format all spoken chemical formulas and reactions cleanly with Unicode subscripts/superscripts and reaction arrows (e.g., 2H₂ + O₂ → 2H₂O, CH₃COOH ⇌ CH₃COO⁻ + H⁺).',
-    '4. Organize with clear headings: Title, Key Concepts, Equations & Formulas, Detailed Lecture Notes (bullet points), and Quick Summary.',
-    '5. Preserve all factual details from the lecture without inventing facts.',
+    '1. Remove all spoken hesitations ("uh", "uhm", "um", "you know", "like") and non-note classroom chatter.',
+    '2. Convert every spoken Greek letter (alpha, beta, gamma, delta, theta, lambda, mu, pi, sigma, omega, etc.) into proper Unicode Greek symbols (α, β, γ, Δ, θ, λ, μ, π, σ, Ω) or LaTeX inside math blocks.',
+    '3. Format all spoken mathematical functions (sin, cos, tan, log, ln, derivatives, integrals, limits, equations) and matrices (using \\begin{bmatrix}...\\end{bmatrix} or \\begin{vmatrix}...\\end{vmatrix}) with KaTeX-compatible LaTeX ($...$ inline, $$...$$ display).',
+    '4. Format all spoken chemical formulas and reactions cleanly with Unicode subscripts/superscripts and reaction arrows (e.g., 2H₂ + O₂ → 2H₂O, CH₃COOH ⇌ CH₃COO⁻ + H⁺).',
+    '5. Organize with clear headings: Title, Key Concepts, Equations, Matrices & Reactions, Detailed Lecture Notes (bullet points), and Quick Summary.',
+    '6. Preserve all factual details from the lecture without inventing facts.',
   ].join('\n');
 
   const userPrompt = `Subject: ${subject || 'General'}\nTitle: ${title || 'Lecture Note'}\n\nTranscript:\n${transcript}`;
