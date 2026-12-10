@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { openDatabase, createStore } from './db.js';
@@ -175,7 +176,7 @@ export function createApp({ dbPath } = {}) {
   });
 
   // Serve built client in production (or whenever client/dist exists)
-  const distDir = path.resolve(process.cwd(), 'client', 'dist');
+  const distDir = path.resolve(import.meta.dirname, '..', 'client', 'dist');
   if (fs.existsSync(distDir)) {
     app.use(express.static(distDir));
     app.get(/^(?!\/api).*/, (_req, res) => {
@@ -186,7 +187,9 @@ export function createApp({ dbPath } = {}) {
   return { app, db, store };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isEntrypoint) {
   const port = Number(process.env.PORT || 4173);
   const { app } = createApp();
   app.listen(port, '0.0.0.0', () => {

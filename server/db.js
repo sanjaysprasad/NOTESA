@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const DEFAULT_DB_DIR = path.resolve(process.cwd(), 'data');
+const DEFAULT_DB_DIR = path.resolve(import.meta.dirname, '..', 'data');
 
 export function openDatabase(dbPath = process.env.NOTESA_DB || process.env.LECTURE_SCRIBE_DB || path.join(DEFAULT_DB_DIR, 'notesa.db')) {
   if (dbPath !== ':memory:') {

@@ -6,7 +6,7 @@ function resolveJwtSecret() {
   if (process.env.NOTESA_SECRET || process.env.LECTURE_SCRIBE_SECRET) {
     return process.env.NOTESA_SECRET || process.env.LECTURE_SCRIBE_SECRET;
   }
-  const secretFile = path.resolve(process.cwd(), 'data', '.jwt_secret');
+  const secretFile = path.resolve(import.meta.dirname, '..', 'data', '.jwt_secret');
   try {
     if (fs.existsSync(secretFile)) {
       return fs.readFileSync(secretFile, 'utf8').trim();
